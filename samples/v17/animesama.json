@@ -1,0 +1,57 @@
+{
+  "name": "Anime-Sama v17 Suite",
+  "extension": "eu.kanade.tachiyomi.animeextension.fr.animesama.AnimeSama",
+  "preferences": {
+    "early_fetch": true
+  },
+  "tests": [
+    {
+      "name": "Combined refresh, four flag combinations",
+      "target": "GET_ANIME_EPISODE_UPDATE",
+      "input": {
+        "anime": {
+          "url": "/catalogue/07-ghost",
+          "title": "07 Ghost",
+          "fetchType": "Episodes"
+        },
+        "episodes": []
+      },
+      "contract": {
+        "noStub": true
+      }
+    },
+    {
+      "name": "Related anime are not advertised",
+      "target": "GET_RELATED",
+      "input": {
+        "anime": {
+          "url": "/catalogue/07-ghost",
+          "title": "07 Ghost",
+          "fetchType": "Episodes"
+        }
+      },
+      "contract": {
+        "relatedConsistency": true,
+        "noStub": true
+      }
+    },
+    {
+      "name": "Hoster payload travels in memo",
+      "target": "GET_HOSTER_LIST",
+      "input": {
+        "episode": {
+          "url": "{\"seasonPath\":\"/catalogue/07-ghost/saison1\",\"number\":1}",
+          "name": "Episode 1"
+        }
+      },
+      "contract": {
+        "minCount": 1,
+        "memoOnly": true,
+        "requireNonBlankFields": [
+          "hosterName",
+          "memo"
+        ]
+      }
+    }
+  ]
+}
