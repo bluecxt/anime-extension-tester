@@ -113,6 +113,23 @@ object TachiyomiMock {
         }
     }
 
+    /**
+     * Runs [block] with the suite preferences bound to the calling thread.
+     *
+     * The source reads a preference (base URL overrides, feature toggles) long after it was
+     * instantiated, so binding them only around `instantiate` was not enough: a fixture served
+     * from a local URL could never be reached.
+     */
+    suspend fun <T> withPreferencesSuspend(prefs: Map<String, JsonElement>, block: suspend () -> T): T {
+        val memoryPrefs = InMemorySharedPreferences(prefs)
+        threadPrefs.set(memoryPrefs)
+        return try {
+            block()
+        } finally {
+            threadPrefs.remove()
+        }
+    }
+
     fun currentPreferences(): SharedPreferences {
         return threadPrefs.get() ?: InMemorySharedPreferences(emptyMap())
     }

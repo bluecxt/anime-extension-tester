@@ -146,7 +146,11 @@ class TestRunner(
         val source = ExtensionInstantiator.instantiate(suite, client)
 
         return try {
-            val actualSnapshot = executeTarget(source, testCase, suiteDir)
+            // Preferences must stay bound for the whole test: a source reads them when it runs,
+            // not only when it is instantiated (a `preferred_baseUrl` would be ignored otherwise).
+            val actualSnapshot = TachiyomiMock.withPreferencesSuspend(suite.preferences) {
+                executeTarget(source, testCase, suiteDir)
+            }
             val duration = System.currentTimeMillis() - start
 
             // 1. Evaluate Contract Assertions if any
@@ -442,6 +446,7 @@ class TestRunner(
             noStub = base.noStub ?: if (testCase.target.isV17) true else null,
             relatedConsistency = base.relatedConsistency ?: if (testCase.target == TargetMethod.GET_RELATED) true else null,
             thumbnailsValid = base.thumbnailsValid ?: if (testCase.target == TargetMethod.GET_VIDEO_THUMBNAILS) true else null,
+            episodeUpdateConsistency = base.episodeUpdateConsistency ?: if (testCase.target == TargetMethod.GET_ANIME_EPISODE_UPDATE) true else null,
         )
     }
 
@@ -660,6 +665,35 @@ class TestRunner(
             }
             if (relations.any { it.animes.isEmpty() }) {
                 error("Contract violation (relatedConsistency): a relation group is empty")
+            }
+        }
+
+        if (contract.episodeUpdateConsistency == true) {
+            val updates = snapshot.episodeUpdates
+                ?: error("Contract violation (episodeUpdateConsistency): no episode update returned")
+            if (updates.size != EPISODE_UPDATE_FLAG_COMBINATIONS.size) {
+                error("Contract violation (episodeUpdateConsistency): expected ${EPISODE_UPDATE_FLAG_COMBINATIONS.size} flag combinations, got ${updates.size}")
+            }
+            fun combo(details: Boolean, episodes: Boolean) = updates.firstOrNull {
+                it.fetchDetails == details && it.fetchEpisodes == episodes
+            } ?: error("Contract violation (episodeUpdateConsistency): missing combination details=$details episodes=$episodes")
+
+            val full = combo(true, true)
+            val detailsOnly = combo(true, false)
+            val episodesOnly = combo(false, true)
+            val untouched = combo(false, false)
+
+            if (detailsOnly.episodes.size != untouched.episodes.size) {
+                error("Contract violation (episodeUpdateConsistency): fetchEpisodes=false returned ${detailsOnly.episodes.size} episodes instead of the ${untouched.episodes.size} provided")
+            }
+            if (episodesOnly.episodes.size != full.episodes.size) {
+                error("Contract violation (episodeUpdateConsistency): fetchDetails=false changed the episode count (${episodesOnly.episodes.size} vs ${full.episodes.size})")
+            }
+            if (episodesOnly.anime != untouched.anime) {
+                error("Contract violation (episodeUpdateConsistency): fetchDetails=false modified the anime")
+            }
+            if (detailsOnly.anime != full.anime) {
+                error("Contract violation (episodeUpdateConsistency): fetchEpisodes changed the anime details")
             }
         }
 

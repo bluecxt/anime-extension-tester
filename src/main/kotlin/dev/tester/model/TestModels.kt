@@ -80,6 +80,12 @@ data class ContractAssertion(
     val relatedConsistency: Boolean? = null,
     /** extensions-lib 17: tiles must be inside their sprite, with sane timings and a reachable image. */
     val thumbnailsValid: Boolean? = null,
+    /**
+     * extensions-lib 17: the four `GET_ANIME_EPISODE_UPDATE` flag combinations must agree —
+     * it is the details that decide whether episodes are returned, never the episode flag alone,
+     * and a disabled flag must return its input untouched.
+     */
+    val episodeUpdateConsistency: Boolean? = null,
 )
 
 @Serializable
