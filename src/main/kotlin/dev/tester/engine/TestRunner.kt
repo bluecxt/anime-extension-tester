@@ -477,6 +477,9 @@ class TestRunner(
             ?: snapshot.episodes
             ?: snapshot.hosters
             ?: snapshot.videos
+            ?: snapshot.relations
+            ?: snapshot.episodeUpdates
+            ?: snapshot.thumbnails?.tileInfo
             ?: emptyList()
 
         contract.minCount?.let { min ->

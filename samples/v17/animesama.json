@@ -21,7 +21,7 @@
       }
     },
     {
-      "name": "Related anime are not advertised",
+      "name": "Related anime: similar works are grouped",
       "target": "GET_RELATED",
       "input": {
         "anime": {
@@ -33,6 +33,173 @@
       "contract": {
         "relatedConsistency": true,
         "noStub": true
+      }
+    },
+    {
+      "name": "Related anime: two seasons and similar works",
+      "target": "GET_RELATED",
+      "input": {
+        "anime": {
+          "url": "/catalogue/amanchu",
+          "title": "Amanchu",
+          "fetchType": "Episodes"
+        }
+      },
+      "contract": {
+        "noStub": true,
+        "relatedConsistency": true
+      },
+      "expected": {
+        "relations": [
+          {
+            "name": "Saisons",
+            "animes": [
+              {
+                "url": "{\"url\":\"/catalogue/amanchu/saison1/vostfr\",\"titles\":[\"Amanchu\"],\"season\":\"Saison 1\",\"lang\":\"vostfr\"}",
+                "title": "Amanchu",
+                "artist": "J.C.STAFF",
+                "author": "J.C.STAFF",
+                "description": "Date de sortie : 2016\n\nHikari est une jeune fille toujours pleine d'énergie, qui s'apprête à rentrer en seconde, mais qui a aussi une grande passion : la plongée sous-marine ! Elle aide d'ailleurs sa grand-mère en tant que monitrice pour accompagner les plongeurs souhaitant découvrir les fonds marins alentours. Hikari profite du dernier jour des vacances scolaires pour plonger encore une fois avant son entrée au lycée. Pendant qu'elle est sous l'eau, Futaba, une jeune fille de son âge qui vient d'arriver dans la ville rencontre la grand-mère de la plongeuse. Celle-ci montre la beauté de l'océan à Futaba, qui est fascinée. Le lendemain, les deux jeunes filles se retrouvent par hasard dans la même classe ! Hikari tentera donc d'initier Futaba à ce sport qu'est la plongée, avec l'aide d'une personne inattendue…",
+                "genre": "Comédie, Slice of Life",
+                "status": 2,
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w342/2C85K99bMbG7dZdNBGHShZbtMq8.jpg",
+                "backgroundUrl": "https://anime-sama.to/img/grandes/amanchu-1280.webp",
+                "fetchType": "Episodes",
+                "seasonNumber": -2.0,
+                "initialized": true
+              },
+              {
+                "url": "{\"url\":\"/catalogue/amanchu/saison2/vostfr\",\"titles\":[\"Amanchu\"],\"season\":\"Saison 2\",\"lang\":\"vostfr\"}",
+                "title": "Amanchu 2",
+                "artist": "J.C.STAFF",
+                "author": "J.C.STAFF",
+                "description": "Date de sortie : 2016\n\nHikari est une jeune fille toujours pleine d'énergie, qui s'apprête à rentrer en seconde, mais qui a aussi une grande passion : la plongée sous-marine ! Elle aide d'ailleurs sa grand-mère en tant que monitrice pour accompagner les plongeurs souhaitant découvrir les fonds marins alentours. Hikari profite du dernier jour des vacances scolaires pour plonger encore une fois avant son entrée au lycée. Pendant qu'elle est sous l'eau, Futaba, une jeune fille de son âge qui vient d'arriver dans la ville rencontre la grand-mère de la plongeuse. Celle-ci montre la beauté de l'océan à Futaba, qui est fascinée. Le lendemain, les deux jeunes filles se retrouvent par hasard dans la même classe ! Hikari tentera donc d'initier Futaba à ce sport qu'est la plongée, avec l'aide d'une personne inattendue…",
+                "genre": "Comédie, Slice of Life",
+                "status": 2,
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w342/2C85K99bMbG7dZdNBGHShZbtMq8.jpg",
+                "backgroundUrl": "https://anime-sama.to/img/grandes/amanchu-1280.webp",
+                "fetchType": "Episodes",
+                "seasonNumber": -2.0,
+                "initialized": true
+              }
+            ]
+          },
+          {
+            "name": "Œuvres similaires",
+            "animes": [
+              {
+                "url": "{\"url\":\"/catalogue/tis-time-for-torture-princess\",\"titles\":[\"'Tis Time for \\\"Torture,\\\" Princess\",\"tis time for torture princess\"]}",
+                "title": "'Tis Time for \"Torture,\" Princess",
+                "thumbnailUrl": "https://raw.githubusercontent.com/Anime-Sama/IMG/img/contenu/tis-time-for-torture-princess.jpg",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "{\"url\":\"/catalogue/16bit-sensation-another-layer\",\"titles\":[\"16bit Sensation: Another Layer\",\"16bit sensation another layer\"]}",
+                "title": "16bit Sensation: Another Layer",
+                "thumbnailUrl": "https://raw.githubusercontent.com/Anime-Sama/IMG/img/contenu/16bit-sensation-another-layer.jpg",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "{\"url\":\"/catalogue/2.43-seiin-koukou-danshi-volley-bu\",\"titles\":[\"2.43 Seiin Koukou Danshi Volley-bu\",\"2.43 seiin koukou danshi volley bu\"]}",
+                "title": "2.43 Seiin Koukou Danshi Volley-bu",
+                "thumbnailUrl": "https://raw.githubusercontent.com/Anime-Sama/IMG/img/contenu/2.43-seiin-koukou-danshi-volley-bu.jpg",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "{\"url\":\"/catalogue/2.5-jigen-no-ririsa\",\"titles\":[\"2.5-jigen no Ririsa\",\"2.5 jigen no ririsa\"]}",
+                "title": "2.5-jigen no Ririsa",
+                "thumbnailUrl": "https://raw.githubusercontent.com/Anime-Sama/IMG/img/contenu/2.5-jigen-no-ririsa.jpg",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "{\"url\":\"/catalogue/365-days-to-the-wedding\",\"titles\":[\"365 Days To The Wedding\",\"365 days to the wedding\"]}",
+                "title": "365 Days To The Wedding",
+                "thumbnailUrl": "https://raw.githubusercontent.com/Anime-Sama/IMG/img/contenu/365-days-to-the-wedding.jpg",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "{\"url\":\"/catalogue/3d-kanojo\",\"titles\":[\"3D Kanojo\",\"3d kanojo\"]}",
+                "title": "3D Kanojo",
+                "thumbnailUrl": "https://raw.githubusercontent.com/Anime-Sama/IMG/img/contenu/3d-kanojo.jpg",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "{\"url\":\"/catalogue/a-centaurs-life\",\"titles\":[\"A Centaur's Life\",\"a centaurs life\"]}",
+                "title": "A Centaur's Life",
+                "thumbnailUrl": "https://raw.githubusercontent.com/Anime-Sama/IMG/img/contenu/a-centaurs-life0.jpg",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "{\"url\":\"/catalogue/a-destructive-god-sits-next-to-me\",\"titles\":[\"A Destructive God Sits Next to Me\",\"a destructive god sits next to me\"]}",
+                "title": "A Destructive God Sits Next to Me",
+                "thumbnailUrl": "https://raw.githubusercontent.com/Anime-Sama/IMG/img/contenu/a-destructive-god-sits-next-to-me.jpg",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "{\"url\":\"/catalogue/a-galaxy-next-door\",\"titles\":[\"A Galaxy Next Door\",\"a galaxy next door\"]}",
+                "title": "A Galaxy Next Door",
+                "thumbnailUrl": "https://raw.githubusercontent.com/Anime-Sama/IMG/img/contenu/a-galaxy-next-door.jpg",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              },
+              {
+                "url": "{\"url\":\"/catalogue/a-star-brighter-than-the-sun\",\"titles\":[\"A Star Brighter Than the Sun\",\"a star brighter than the sun\"]}",
+                "title": "A Star Brighter Than the Sun",
+                "thumbnailUrl": "https://raw.githubusercontent.com/Anime-Sama/IMG/img/contenu/a-star-brighter-than-the-sun.jpg",
+                "fetchType": "Episodes",
+                "seasonNumber": -1.0,
+                "initialized": false
+              }
+            ]
+          }
+        ],
+        "supportsRelatedAnime": true
+      }
+    },
+    {
+      "name": "Upcoming work with published episodes is not emptied",
+      "target": "GET_ANIME_EPISODE_UPDATE",
+      "input": {
+        "anime": {
+          "url": "/catalogue/fool-night",
+          "title": "Fool Night",
+          "fetchType": "Episodes"
+        },
+        "episodes": []
+      },
+      "contract": {
+        "noStub": true
+      }
+    },
+    {
+      "name": "Upcoming label does not mean zero episodes",
+      "target": "GET_EPISODE_LIST",
+      "input": {
+        "anime": {
+          "url": "/catalogue/fool-night",
+          "title": "Fool Night",
+          "fetchType": "Episodes"
+        }
+      },
+      "contract": {
+        "minCount": 1
       }
     },
     {
