@@ -36,6 +36,10 @@ object ConsoleReporter {
         }
     }
 
+    fun printTestTolerated(testName: String, reason: String) {
+        println("  $YELLOW≈$RESET $testName $YELLOW[STUB TOLERATED]$RESET $GRAY$reason$RESET")
+    }
+
     fun printSummary(total: Int, passed: Int, failed: Int, updated: Int, totalDurationMs: Long) {
         println()
         println("$BOLD════════════════════ SUMMARY ════════════════════$RESET")

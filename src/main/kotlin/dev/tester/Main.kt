@@ -55,9 +55,15 @@ class AnimeExtensionTesterCli : CliktCommand(
     private val verbose by option("-v", "--verbose", help = "Enable verbose debug logs")
         .flag(default = false)
 
+    private val strict by option(
+        "--strict",
+        help = "extensions-lib 17 strict profile: memoOnly, noStub, relatedConsistency and thumbnailsValid are enforced",
+    ).flag(default = false)
+
     override fun run() = runBlocking {
-        println("${ConsoleReporter.BOLD}${ConsoleReporter.CYAN}🚀 Anime Extension Tester v0.0.1${ConsoleReporter.RESET}")
+        println("${ConsoleReporter.BOLD}${ConsoleReporter.CYAN}🚀 Anime Extension Tester v0.1.0${ConsoleReporter.RESET}")
         println("  Concurrency: $concurrency | Rate Limit: ${rateLimitMs}ms | Timeout: ${timeoutSec}s | Update Snapshots: $updateSnapshots")
+        if (strict) println("  ${ConsoleReporter.YELLOW}Strict profile (extensions-lib 17): on${ConsoleReporter.RESET}")
         if (proxy != null) println("  Proxy: $proxy")
         if (extensionDir != null) println("  Extension Dir: $extensionDir")
 
@@ -91,6 +97,7 @@ class AnimeExtensionTesterCli : CliktCommand(
             filterPattern = filter?.let { Regex(it, RegexOption.IGNORE_CASE) },
             concurrency = concurrency,
             verbose = verbose,
+            strict = strict,
         )
 
         var totalTests = 0

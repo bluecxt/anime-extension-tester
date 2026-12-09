@@ -38,6 +38,11 @@ data class TestInput(
     val anime: AnimeSnapshotDto? = null,
     val episode: EpisodeSnapshotDto? = null,
     val hoster: HosterSnapshotDto? = null,
+    val video: VideoSnapshotDto? = null,
+    /** Existing episodes, required by `GET_ANIME_EPISODE_UPDATE`. */
+    val episodes: List<EpisodeSnapshotDto>? = null,
+    /** Existing seasons, required by `GET_ANIME_SEASON_UPDATE` when supported. */
+    val seasons: List<AnimeSnapshotDto>? = null,
 )
 
 @Serializable
@@ -61,6 +66,20 @@ data class ContractAssertion(
     // Aucun item ne doit avoir le champ donné contenant la sous-chaîne (ex: quality -> failed)
     val fieldNotContains: Map<String, List<String>> = emptyMap(),
     val urlPattern: String? = null,
+    /**
+     * extensions-lib 17: no hoster/video may still carry an `internalData` payload.
+     * `memo` is the only accepted transport; a non-empty `internalData` fails the test.
+     */
+    val memoOnly: Boolean? = null,
+    /**
+     * extensions-lib 17: a `Stub!` / `UnsupportedOperationException` raised by a v17 method
+     * fails the test instead of being tolerated as an empty result.
+     */
+    val noStub: Boolean? = null,
+    /** extensions-lib 17: `supportsRelatedAnime == false` must yield no relation at all. */
+    val relatedConsistency: Boolean? = null,
+    /** extensions-lib 17: tiles must be inside their sprite, with sane timings and a reachable image. */
+    val thumbnailsValid: Boolean? = null,
 )
 
 @Serializable
@@ -72,4 +91,9 @@ data class ExpectedSnapshot(
     val episodes: List<EpisodeSnapshotDto>? = null,
     val hosters: List<HosterSnapshotDto>? = null,
     val videos: List<VideoSnapshotDto>? = null,
+    // extensions-lib 17
+    val episodeUpdates: List<EpisodeUpdateSnapshotDto>? = null,
+    val relations: List<AnimeRelationSnapshotDto>? = null,
+    val supportsRelatedAnime: Boolean? = null,
+    val thumbnails: ThumbnailInfoSnapshotDto? = null,
 )

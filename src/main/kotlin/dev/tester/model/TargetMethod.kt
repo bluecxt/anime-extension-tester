@@ -13,7 +13,14 @@ enum class TargetMethod {
     GET_EPISODE_LIST,
     GET_HOSTER_LIST,
     GET_VIDEO_LIST,
-    FETCH_RELATED,
+
+    // extensions-lib 17 high-level API
+    /** `getAnimeEpisodeUpdate`, run for the four fetchDetails/fetchEpisodes flag combinations. */
+    GET_ANIME_EPISODE_UPDATE,
+    /** `getRelatedAnimeList`, returns `List<AnimeRelation>`. */
+    GET_RELATED,
+    /** `getVideoThumbnails`, returns `ThumbnailInfo`. */
+    GET_VIDEO_THUMBNAILS,
 
     // Low-level Request builders
     POPULAR_REQUEST,
@@ -29,4 +36,13 @@ enum class TargetMethod {
     EPISODE_PARSE,
     HOSTER_PARSE,
     VIDEO_PARSE,
+    ;
+
+    /** Targets that only exist in extensions-lib 17. */
+    val isV17: Boolean
+        get() = this == GET_ANIME_EPISODE_UPDATE || this == GET_RELATED || this == GET_VIDEO_THUMBNAILS
+
+    /** Targets that produce hosters or videos, i.e. where a `memo` payload can travel. */
+    val producesHostersOrVideos: Boolean
+        get() = this == GET_HOSTER_LIST || this == GET_VIDEO_LIST || this == HOSTER_PARSE || this == VIDEO_PARSE
 }

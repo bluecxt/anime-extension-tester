@@ -41,6 +41,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
@@ -50,6 +51,12 @@ class TestRunner(
     private val filterPattern: Regex? = null,
     private val concurrency: Int = 4,
     private val verbose: Boolean = false,
+    /**
+     * extensions-lib 17 strict profile: `memoOnly`, `noStub`, `relatedConsistency` and
+     * `thumbnailsValid` are enforced on every relevant test, and a `Stub!` raised by a v17
+     * method is a failure instead of an empty result.
+     */
+    private val strict: Boolean = false,
 ) {
     private val json = Json {
         prettyPrint = true
@@ -143,8 +150,9 @@ class TestRunner(
             val duration = System.currentTimeMillis() - start
 
             // 1. Evaluate Contract Assertions if any
-            testCase.contract?.let { contract ->
-                validateContract(contract, actualSnapshot)
+            val effectiveContract = resolveContract(testCase)
+            if (effectiveContract != null) {
+                validateContract(effectiveContract, actualSnapshot, source)
             }
 
             // 2. Evaluate Snapshot comparison
@@ -219,10 +227,34 @@ class TestRunner(
                 )
             }
 
-            TargetMethod.FETCH_RELATED -> {
+            TargetMethod.GET_RELATED -> {
                 val domainAnime = SafeModelMapper.toDomain(input.anime ?: error("Target ${testCase.target} requires input.anime"))
-                val related = invokeSuspendingMethod(source, "fetchRelatedAnimeList", domainAnime) as? List<SAnime> ?: emptyList()
-                ExpectedSnapshot(animes = related.map { SafeModelMapper.toDto(it) })
+                val relations = withV17Tolerance(testCase) { source.getRelatedAnimeList(domainAnime) }
+                ExpectedSnapshot(
+                    relations = relations?.map { SafeModelMapper.toDto(it) },
+                    supportsRelatedAnime = source.supportsRelatedAnimeOrNull(),
+                )
+            }
+
+            TargetMethod.GET_VIDEO_THUMBNAILS -> {
+                val videoDto = input.video ?: error("Target ${testCase.target} requires input.video")
+                val domainVideo = SafeModelMapper.toDomain(videoDto)
+                val thumbnails = withV17Tolerance(testCase) { source.getVideoThumbnails(domainVideo) }
+                ExpectedSnapshot(thumbnails = thumbnails?.let { SafeModelMapper.toDto(it) })
+            }
+
+            TargetMethod.GET_ANIME_EPISODE_UPDATE -> {
+                val animeDto = input.anime ?: error("Target ${testCase.target} requires input.anime")
+                val episodeDtos = input.episodes.orEmpty()
+                val updates = EPISODE_UPDATE_FLAG_COMBINATIONS.mapNotNull { (fetchDetails, fetchEpisodes) ->
+                    // Fresh domain objects per combination: sources mutate the SAnime they are given.
+                    val domainAnime = SafeModelMapper.toDomain(animeDto)
+                    val currentEpisodes = episodeDtos.map { SafeModelMapper.toDomain(it) }
+                    withV17Tolerance(testCase) {
+                        source.getAnimeEpisodeUpdate(domainAnime, currentEpisodes, fetchDetails, fetchEpisodes)
+                    }?.let { SafeModelMapper.toDto(it, fetchDetails, fetchEpisodes) }
+                }
+                ExpectedSnapshot(episodeUpdates = updates)
             }
 
             TargetMethod.GET_DETAILS -> {
@@ -251,11 +283,7 @@ class TestRunner(
 
             TargetMethod.GET_VIDEO_LIST -> {
                 val videos = if (input.hoster != null) {
-                    val domainHoster = Hoster(
-                        hosterUrl = input.hoster.hosterUrl.orEmpty(),
-                        hosterName = input.hoster.hosterName,
-                        internalData = input.hoster.internalData.orEmpty(),
-                    )
+                    val domainHoster = SafeModelMapper.toDomain(input.hoster)
                     source.getVideoList(domainHoster)
                 } else {
                     val domainEpisode = SafeModelMapper.toDomain(input.episode ?: error("Target ${testCase.target} requires input.episode or input.hoster"))
@@ -343,9 +371,9 @@ class TestRunner(
             TargetMethod.VIDEO_PARSE -> {
                 val originRequest = Request.Builder().url(input.episode?.url?.takeIf { it.startsWith("http") } ?: source.baseUrl).build()
                 val response = buildMockResponse(testCase, originRequest, suiteDir)
-                val hoster = input.hoster?.let { Hoster(it.hosterName, it.internalData.orEmpty()) }
-                    ?: input.episode?.let { Hoster(it.name, it.url) }
-                    ?: Hoster("Default", "")
+                val hoster = input.hoster?.let { SafeModelMapper.toDomain(it) }
+                    ?: input.episode?.let { Hoster(hosterName = it.name, hosterUrl = it.url) }
+                    ?: Hoster(hosterName = "Default")
                 val videos = try {
                     invokeProtected(source, "videoListParse", response, hoster) as List<Video>
                 } catch (_: Exception) {
@@ -355,6 +383,66 @@ class TestRunner(
             }
         }
     }
+    }
+
+    /**
+     * extensions-lib 17 methods raise `Exception("Stub!")` when a source does not implement them.
+     * Without `--strict` (or without the `noStub` contract) that is tolerated as "no result";
+     * with it, the failure surfaces.
+     */
+    private suspend inline fun <T> withV17Tolerance(testCase: TestCaseSpec, block: () -> T): T? {
+        val rejectStub = strict || testCase.contract?.noStub == true
+        return try {
+            block()
+        } catch (e: Exception) {
+            if (!rejectStub && isStubLike(e)) {
+                ConsoleReporter.printTestTolerated(testCase.name, "${e.javaClass.simpleName}: ${e.message}")
+                null
+            } else {
+                throw e
+            }
+        }
+    }
+
+    private fun isStubLike(throwable: Throwable): Boolean {
+        var current: Throwable? = throwable
+        while (current != null) {
+            when (current) {
+                is UnsupportedOperationException, is AbstractMethodError, is NoSuchMethodError -> return true
+            }
+            if (current.message.orEmpty().contains("Stub!", ignoreCase = true)) return true
+            val cause = current.cause
+            current = if (cause === current) null else cause
+        }
+        return false
+    }
+
+    /** Effective `supportsRelatedAnime` of the instantiated source, read without breaking on old libs. */
+    private fun AnimeHttpSource.supportsRelatedAnimeOrNull(): Boolean? = try {
+        var type: Class<*>? = this::class.java
+        var getter: java.lang.reflect.Method? = null
+        while (type != null && getter == null) {
+            getter = type.declaredMethods.firstOrNull { it.name == "getSupportsRelatedAnime" && it.parameterCount == 0 }
+            type = type.superclass
+        }
+        getter?.let {
+            it.isAccessible = true
+            it.invoke(this) as? Boolean
+        }
+    } catch (_: Throwable) {
+        null
+    }
+
+    /** Applies the `--strict` defaults on top of the contract declared by the test. */
+    private fun resolveContract(testCase: TestCaseSpec): ContractAssertion? {
+        if (!strict) return testCase.contract
+        val base = testCase.contract ?: ContractAssertion()
+        return base.copy(
+            memoOnly = base.memoOnly ?: if (testCase.target.producesHostersOrVideos) true else null,
+            noStub = base.noStub ?: if (testCase.target.isV17) true else null,
+            relatedConsistency = base.relatedConsistency ?: if (testCase.target == TargetMethod.GET_RELATED) true else null,
+            thumbnailsValid = base.thumbnailsValid ?: if (testCase.target == TargetMethod.GET_VIDEO_THUMBNAILS) true else null,
+        )
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -383,7 +471,7 @@ class TestRunner(
         )
     }
 
-    private fun validateContract(contract: ContractAssertion, snapshot: ExpectedSnapshot) {
+    private fun validateContract(contract: ContractAssertion, snapshot: ExpectedSnapshot, source: AnimeHttpSource) {
         val itemsList: List<Any> = snapshot.anime?.let { listOf(it) }
             ?: snapshot.animes
             ?: snapshot.episodes
@@ -494,6 +582,12 @@ class TestRunner(
                         }
                         "internaldata", "internal_data" -> when (item) {
                             is HosterSnapshotDto -> item.internalData
+                            is VideoSnapshotDto -> item.internalData
+                            else -> null
+                        }
+                        "memo" -> when (item) {
+                            is HosterSnapshotDto -> item.memo?.toString()
+                            is VideoSnapshotDto -> item.memo?.toString()
                             else -> null
                         }
                         "url" -> when (item) {
@@ -535,6 +629,68 @@ class TestRunner(
                         error("Contract violation: field '$field' is null or blank on item $item")
                     }
                 }
+            }
+        }
+
+        if (contract.memoOnly == true) {
+            val offenders = buildList {
+                snapshot.hosters?.filter { !it.internalData.isNullOrBlank() }?.forEach {
+                    add("hoster '${it.hosterName}' -> internalData='${it.internalData}'")
+                }
+                snapshot.videos?.filter { !it.internalData.isNullOrBlank() }?.forEach {
+                    add("video '${it.quality}' -> internalData='${it.internalData}'")
+                }
+            }
+            if (offenders.isNotEmpty()) {
+                error("Contract violation (memoOnly): extensions-lib 16 internalData is still used: $offenders")
+            }
+        }
+
+        if (contract.relatedConsistency == true) {
+            val supports = snapshot.supportsRelatedAnime ?: source.supportsRelatedAnimeOrNull() ?: false
+            val relations = snapshot.relations.orEmpty()
+            if (!supports && relations.isNotEmpty()) {
+                error("Contract violation (relatedConsistency): supportsRelatedAnime=false but ${relations.size} relation group(s) returned")
+            }
+            if (relations.any { it.name.isBlank() }) {
+                error("Contract violation (relatedConsistency): a relation group has a blank name")
+            }
+            if (relations.any { it.animes.isEmpty() }) {
+                error("Contract violation (relatedConsistency): a relation group is empty")
+            }
+        }
+
+        if (contract.thumbnailsValid == true) {
+            val thumbnails = snapshot.thumbnails
+                ?: error("Contract violation (thumbnailsValid): no ThumbnailInfo returned")
+            val urls = thumbnails.imageTileUrls
+            if (urls.isEmpty()) error("Contract violation (thumbnailsValid): no image tile URL")
+            urls.forEach { url ->
+                if (!url.startsWith("http://") && !url.startsWith("https://")) {
+                    error("Contract violation (thumbnailsValid): malformed tile URL '$url'")
+                }
+            }
+            if (thumbnails.tileInfo.isEmpty()) error("Contract violation (thumbnailsValid): no tile")
+            var previousTime = -1L
+            thumbnails.tileInfo.forEach { tile ->
+                if (tile.imageIndex !in urls.indices) {
+                    error("Contract violation (thumbnailsValid): tile imageIndex ${tile.imageIndex} out of ${urls.size} image(s)")
+                }
+                if (tile.x < 0 || tile.y < 0) error("Contract violation (thumbnailsValid): negative tile origin ${tile.x},${tile.y}")
+                if (tile.width <= 0 || tile.height <= 0) error("Contract violation (thumbnailsValid): empty tile ${tile.width}x${tile.height}")
+                if (tile.timeMs < 0) error("Contract violation (thumbnailsValid): negative timestamp ${tile.timeMs}")
+                if (tile.timeMs < previousTime) error("Contract violation (thumbnailsValid): non monotonic timestamps (${tile.timeMs} after $previousTime)")
+                previousTime = tile.timeMs
+            }
+            val spriteUrl = urls.first()
+            try {
+                client.newCall(Request.Builder().url(spriteUrl).build()).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        error("Contract violation (thumbnailsValid): sprite $spriteUrl answered ${response.code}")
+                    }
+                }
+            } catch (e: IOException) {
+                error("Contract violation (thumbnailsValid): sprite $spriteUrl unreachable (${e.message})")
             }
         }
     }
@@ -628,4 +784,12 @@ data class SingleTestResult(
     val isSuccess: Boolean,
     val wasUpdated: Boolean,
     val actualSnapshot: ExpectedSnapshot?,
+)
+
+/** The four flag combinations exercised by the `GET_ANIME_EPISODE_UPDATE` target. */
+private val EPISODE_UPDATE_FLAG_COMBINATIONS = listOf(
+    true to true,
+    true to false,
+    false to true,
+    false to false,
 )

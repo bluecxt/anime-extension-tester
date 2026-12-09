@@ -1,15 +1,23 @@
 package dev.tester.mapper
 
+import dev.tester.model.AnimeRelationSnapshotDto
 import dev.tester.model.AnimeSnapshotDto
 import dev.tester.model.EpisodeSnapshotDto
+import dev.tester.model.EpisodeUpdateSnapshotDto
 import dev.tester.model.HosterSnapshotDto
 import dev.tester.model.RequestSnapshotDto
+import dev.tester.model.ThumbnailInfoSnapshotDto
+import dev.tester.model.TileSnapshotDto
 import dev.tester.model.TrackDto
 import dev.tester.model.VideoSnapshotDto
+import eu.kanade.tachiyomi.animesource.model.AnimeRelation
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
+import eu.kanade.tachiyomi.animesource.model.ThumbnailInfo
 import eu.kanade.tachiyomi.animesource.model.Video
+import kotlinx.serialization.json.JsonObject
 import okhttp3.Request
 
 object SafeModelMapper {
@@ -37,6 +45,21 @@ object SafeModelMapper {
         }
     }
 
+    /** Sets an enum-valued property (e.g. `fetch_type`) from its name, whatever the lib version. */
+    private fun Any.setReflectiveEnumProp(name: String, constantName: String) {
+        safeGet {
+            val setterName = "set" + name.replaceFirstChar { it.uppercase() }
+            val method = this::class.java.methods.firstOrNull { it.name == setterName && it.parameterCount == 1 } ?: return@safeGet
+            val enumValue = method.parameterTypes[0].enumConstants?.firstOrNull { (it as? Enum<*>)?.name == constantName }
+            method.invoke(this, enumValue)
+        }
+    }
+
+    /** `internalData` of extensions-lib 16, read reflectively so a v17-only link never breaks. */
+    private fun Any.legacyInternalData(): String? = (getReflectiveProp("internalData") as? String)?.takeIf { it.isNotEmpty() }
+
+    private fun Any.memoObject(): JsonObject? = (getReflectiveProp("memo") as? JsonObject)?.takeIf { it.isNotEmpty() }
+
     fun toDto(anime: SAnime): AnimeSnapshotDto = AnimeSnapshotDto(
         url = anime.url,
         title = anime.title,
@@ -51,6 +74,7 @@ object SafeModelMapper {
             ?: anime.getReflectiveProp("fetch_type")?.toString(),
         seasonNumber = (anime.getReflectiveProp("season_number") as? Number)?.toDouble(),
         initialized = anime.getReflectiveProp("initialized") as? Boolean,
+        memo = anime.memoObject(),
     )
 
     fun toDomain(dto: AnimeSnapshotDto): SAnime = SAnime.create().apply {
@@ -65,6 +89,8 @@ object SafeModelMapper {
         if (dto.backgroundUrl != null) setReflectiveProp("background_url", dto.backgroundUrl)
         if (dto.seasonNumber != null) setReflectiveProp("season_number", dto.seasonNumber)
         if (dto.initialized != null) setReflectiveProp("initialized", dto.initialized)
+        if (dto.fetchType != null) setReflectiveEnumProp("fetch_type", dto.fetchType)
+        if (dto.memo != null) setReflectiveProp("memo", dto.memo)
     }
 
     fun toDto(episode: SEpisode): EpisodeSnapshotDto = EpisodeSnapshotDto(
@@ -78,6 +104,7 @@ object SafeModelMapper {
         summary = episode.getReflectiveProp("summary") as? String,
         introStart = (episode.getReflectiveProp("intro_start") as? Number)?.toLong(),
         introEnd = (episode.getReflectiveProp("intro_end") as? Number)?.toLong(),
+        memo = episode.memoObject(),
     )
 
     fun toDomain(dto: EpisodeSnapshotDto): SEpisode = SEpisode.create().apply {
@@ -90,12 +117,20 @@ object SafeModelMapper {
         if (dto.summary != null) setReflectiveProp("summary", dto.summary)
         if (dto.introStart != null) setReflectiveProp("intro_start", dto.introStart)
         if (dto.introEnd != null) setReflectiveProp("intro_end", dto.introEnd)
+        if (dto.memo != null) setReflectiveProp("memo", dto.memo)
     }
 
     fun toDto(hoster: Hoster): HosterSnapshotDto = HosterSnapshotDto(
         hosterName = hoster.hosterName,
-        internalData = safeGet { hoster.internalData },
+        internalData = hoster.legacyInternalData(),
         hosterUrl = safeGet { hoster.hosterUrl },
+        memo = hoster.memoObject(),
+    )
+
+    fun toDomain(dto: HosterSnapshotDto): Hoster = Hoster(
+        hosterUrl = dto.hosterUrl.orEmpty(),
+        hosterName = dto.hosterName,
+        memo = dto.memo ?: JsonObject(emptyMap()),
     )
 
     fun toDto(video: Video): VideoSnapshotDto = VideoSnapshotDto(
@@ -109,11 +144,45 @@ object SafeModelMapper {
         audioTracks = safeGet {
             video.audioTracks.map { TrackDto(it.url, it.lang) }
         } ?: emptyList(),
+        internalData = video.legacyInternalData(),
+        memo = video.memoObject(),
+    )
+
+    fun toDomain(dto: VideoSnapshotDto): Video = Video(
+        videoUrl = dto.videoUrl ?: dto.url,
+        videoTitle = dto.quality,
+        memo = dto.memo ?: JsonObject(emptyMap()),
     )
 
     fun toDto(request: Request): RequestSnapshotDto = RequestSnapshotDto(
         url = request.url.toString(),
         method = request.method,
         headers = request.headers.toMultimap().mapValues { it.value.joinToString(", ") },
+    )
+
+    fun toDto(relation: AnimeRelation): AnimeRelationSnapshotDto = AnimeRelationSnapshotDto(
+        name = relation.name,
+        animes = relation.animes.map { toDto(it) },
+    )
+
+    fun toDto(update: SAnimeEpisodeUpdate, fetchDetails: Boolean, fetchEpisodes: Boolean): EpisodeUpdateSnapshotDto = EpisodeUpdateSnapshotDto(
+        fetchDetails = fetchDetails,
+        fetchEpisodes = fetchEpisodes,
+        anime = toDto(update.anime),
+        episodes = update.episodes.map { toDto(it) },
+    )
+
+    fun toDto(thumbnails: ThumbnailInfo): ThumbnailInfoSnapshotDto = ThumbnailInfoSnapshotDto(
+        imageTileUrls = thumbnails.imageTileUrls,
+        tileInfo = thumbnails.tileInfo.map {
+            TileSnapshotDto(
+                imageIndex = it.imageIndex,
+                timeMs = it.timeMs,
+                x = it.x,
+                y = it.y,
+                width = it.width,
+                height = it.height,
+            )
+        },
     )
 }
