@@ -31,13 +31,7 @@ object ExtensionClassLoader {
                 for (dir in candidateDirs) {
                     val extBuild = File(dir, "build")
                     if (extBuild.exists()) {
-                        extBuild.walkTopDown().forEach { file ->
-                            if (file.isDirectory && file.name == "classes") {
-                                urls.add(file.toURI().toURL())
-                            } else if (file.isFile && file.extension == "jar") {
-                                urls.add(file.toURI().toURL())
-                            }
-                        }
+                        urls.addAll(classPathEntries(extBuild))
                     }
                 }
 
@@ -105,12 +99,31 @@ object ExtensionClassLoader {
 
     private fun scanBuildDir(buildDir: File, urls: MutableList<URL>) {
         if (!buildDir.exists()) return
-        buildDir.walkTopDown().forEach { file ->
-            if (file.isDirectory && (file.name == "classes" || file.name.contains("bundleLibRuntimeToDir"))) {
-                urls.add(file.toURI().toURL())
-            } else if (file.isFile && file.extension == "jar") {
-                urls.add(file.toURI().toURL())
-            }
-        }
+        urls.addAll(classPathEntries(buildDir))
     }
+
+    /**
+     * Class path entries of a module `build` directory, in an order that does not depend on the
+     * file system: the debug (or dev) classes first, then the others, then the release ones, and
+     * class directories before jars.
+     *
+     * A module that has been built in several variants keeps every variant under `build`; picking
+     * an arbitrary one silently tests a stale build (a release jar can hide the debug classes
+     * that were just compiled). The extension sources only need one variant, so stabilise the order
+     * instead of relying on directory iteration.
+     */
+    private fun classPathEntries(buildDir: File): List<URL> = buildDir.walkTopDown()
+        .filter { file -> (file.isDirectory && (file.name == "classes" || file.name.contains("bundleLibRuntimeToDir"))) || (file.isFile && file.extension == "jar") }
+        .sortedWith(
+            compareBy<File> { file ->
+                val path = file.invariantSeparatorsPath.lowercase()
+                when {
+                    path.contains("/release/") -> 2
+                    path.contains("/debug/") || path.contains("/dev/") -> 0
+                    else -> 1
+                }
+            }.thenBy { file -> if (file.extension == "jar") 1 else 0 },
+        )
+        .map { file -> file.toURI().toURL() }
+        .toList()
 }

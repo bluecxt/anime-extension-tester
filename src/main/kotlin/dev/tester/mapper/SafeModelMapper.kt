@@ -45,6 +45,17 @@ object SafeModelMapper {
         }
     }
 
+    /** Sets a field that has no setter (a `val` of the model), whatever the lib version. */
+    private fun Any.setReflectiveField(name: String, value: Any?) {
+        safeGet {
+            val field = generateSequence<Class<*>>(this::class.java as Class<*>) { it.superclass }
+                .mapNotNull { type -> runCatching { type.getDeclaredField(name) }.getOrNull() }
+                .firstOrNull() ?: return@safeGet
+            field.isAccessible = true
+            field.set(this, value)
+        }
+    }
+
     /** Sets an enum-valued property (e.g. `fetch_type`) from its name, whatever the lib version. */
     private fun Any.setReflectiveEnumProp(name: String, constantName: String) {
         safeGet {
@@ -127,11 +138,17 @@ object SafeModelMapper {
         memo = hoster.memoObject(),
     )
 
-    fun toDomain(dto: HosterSnapshotDto): Hoster = Hoster(
-        hosterUrl = dto.hosterUrl.orEmpty(),
-        hosterName = dto.hosterName,
-        memo = dto.memo ?: JsonObject(emptyMap()),
-    )
+    fun toDomain(dto: HosterSnapshotDto): Hoster {
+        val hoster = Hoster(
+            hosterUrl = dto.hosterUrl.orEmpty(),
+            hosterName = dto.hosterName,
+            memo = dto.memo ?: JsonObject(emptyMap()),
+        )
+        // A source still built against extensions-lib 16 reads the legacy field: fill it too, so the
+        // same suite can drive both generations (and the CI on `dev` keeps working).
+        if (!dto.internalData.isNullOrEmpty()) hoster.setReflectiveField("internalData", dto.internalData)
+        return hoster
+    }
 
     fun toDto(video: Video): VideoSnapshotDto = VideoSnapshotDto(
         url = safeGet { video.videoUrl } ?: safeGet { video.getReflectiveProp("url") as? String }.orEmpty(),
