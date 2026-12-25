@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "dev.tester"
-version = "0.1.2"
+version = "0.1.3"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_21
