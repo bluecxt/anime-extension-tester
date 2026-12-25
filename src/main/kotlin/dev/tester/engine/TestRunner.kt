@@ -231,6 +231,14 @@ class TestRunner(
                 )
             }
 
+            TargetMethod.FETCH_RELATED -> {
+                // extensions-lib 16 still exposes fetchRelatedAnimeList: called by reflection so a
+                // v17-only classpath never resolves it at compile time.
+                val domainAnime = SafeModelMapper.toDomain(input.anime ?: error("Target ${testCase.target} requires input.anime"))
+                val related = invokeSuspendingMethod(source, "fetchRelatedAnimeList", domainAnime) as? List<SAnime> ?: emptyList()
+                ExpectedSnapshot(animes = related.map { SafeModelMapper.toDto(it) })
+            }
+
             TargetMethod.GET_RELATED -> {
                 val domainAnime = SafeModelMapper.toDomain(input.anime ?: error("Target ${testCase.target} requires input.anime"))
                 val relations = withV17Tolerance(testCase) { source.getRelatedAnimeList(domainAnime) }

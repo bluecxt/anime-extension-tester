@@ -14,6 +14,15 @@ enum class TargetMethod {
     GET_HOSTER_LIST,
     GET_VIDEO_LIST,
 
+    /**
+     * Legacy (extensions-lib 16): `fetchRelatedAnimeList` by reflection.
+     *
+     * A source still on lib 16 only has that name, a source on lib 17 only has
+     * `getRelatedAnimeList` (`GET_RELATED`). Keeping both lets one harness drive the `dev` branch
+     * and the v17 branch.
+     */
+    FETCH_RELATED,
+
     // extensions-lib 17 high-level API
     /** `getAnimeEpisodeUpdate`, run for the four fetchDetails/fetchEpisodes flag combinations. */
     GET_ANIME_EPISODE_UPDATE,
